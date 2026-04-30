@@ -1,0 +1,189 @@
+/* ══════════════════════════════════════════════════════════════
+   style.css — Pneumonia Detector UI
+   Complément aux classes Tailwind CSS
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── Google Fonts ─────────────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Sora:wght@300;400;600;700;800&display=swap');
+
+/* ── Variables CSS ────────────────────────────────────────── */
+:root {
+  --blue-glow   : rgba(59, 130, 246, 0.35);
+  --purple-glow : rgba(147, 51, 234, 0.3);
+  --green-glow  : rgba(34, 197, 94, 0.3);
+  --red-glow    : rgba(239, 68, 68, 0.3);
+  --card-bg     : rgba(15, 23, 42, 0.6);
+  --border      : rgba(51, 65, 85, 0.8);
+  --font-main   : 'Sora', sans-serif;
+  --font-mono   : 'IBM Plex Mono', monospace;
+}
+
+/* ── Base ────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+
+body {
+  font-family: var(--font-main);
+  background: #020917;
+  /* Grille de fond subtile façon ECG */
+  background-image:
+    linear-gradient(rgba(59,130,246,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59,130,246,.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ── Spinner ─────────────────────────────────────────────── */
+.spinner {
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Dropzone ────────────────────────────────────────────── */
+.dropzone {
+  background: var(--card-bg);
+  backdrop-filter: blur(12px);
+  transition: border-color 0.25s, background 0.25s, box-shadow 0.25s;
+}
+.dropzone:hover,
+.dropzone.drag-over {
+  border-color: #3b82f6 !important;
+  background: rgba(59, 130, 246, 0.06) !important;
+  box-shadow: 0 0 0 4px var(--blue-glow), inset 0 0 40px rgba(59,130,246,.05);
+}
+
+/* ── Cards ───────────────────────────────────────────────── */
+.card-glow-blue   { box-shadow: 0 0 20px var(--blue-glow); }
+.card-glow-purple { box-shadow: 0 0 20px var(--purple-glow); }
+.card-glow-green  { box-shadow: 0 0 20px var(--green-glow); }
+.card-glow-red    { box-shadow: 0 0 20px var(--red-glow); }
+
+/* ── Confidence bar ──────────────────────────────────────── */
+#confidence-bar {
+  transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: 999px;
+  position: relative;
+  overflow: visible;
+}
+#confidence-bar::after {
+  content: '';
+  position: absolute;
+  right: -2px; top: 50%;
+  transform: translateY(-50%);
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 6px rgba(255,255,255,.6);
+  transition: opacity 0.4s 0.9s;
+}
+
+/* ── Badges ──────────────────────────────────────────────── */
+#result-badge,
+#report-urgency-badge {
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 0.75rem;
+  transition: all 0.4s ease;
+}
+
+/* ── Pulse animation pour le bouton analyser ─────────────── */
+@keyframes pulse-once {
+  0%   { transform: scale(1); box-shadow: 0 0 0 0 var(--blue-glow); }
+  50%  { transform: scale(1.03); box-shadow: 0 0 0 8px transparent; }
+  100% { transform: scale(1); }
+}
+.animate-pulse-once {
+  animation: pulse-once 0.6s ease-out;
+}
+
+/* ── Sections reveal animation ───────────────────────────── */
+#gradcam-section,
+#report-section,
+#history-section {
+  animation: fadeSlideUp 0.45s ease-out;
+}
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Heatmap images ──────────────────────────────────────── */
+#original-display,
+#heatmap-display,
+#overlay-display {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+#original-display:hover,
+#heatmap-display:hover,
+#overlay-display:hover {
+  transform: scale(1.02);
+  box-shadow: 0 0 24px var(--purple-glow);
+  cursor: zoom-in;
+}
+
+/* ── Rapport sections ────────────────────────────────────── */
+#report-finding,
+#report-impression,
+#report-recommendation {
+  font-family: var(--font-main);
+  line-height: 1.75;
+  color: #cbd5e1;
+}
+
+/* ── Historique items ────────────────────────────────────── */
+#history-list > div {
+  transition: background 0.2s;
+}
+#history-list > div:hover {
+  background: rgba(51, 65, 85, 0.5);
+}
+
+/* ── Scrollbar custom ────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: #0f172a; }
+::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+/* ── Toast ───────────────────────────────────────────────── */
+.toast-enter {
+  animation: toastIn 0.3s ease-out forwards;
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ── Code / mono ─────────────────────────────────────────── */
+#conv-layer {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+/* ── Header sticky glow ──────────────────────────────────── */
+header {
+  box-shadow: 0 1px 0 rgba(59, 130, 246, 0.1);
+}
+
+/* ── Responsive ajustements ──────────────────────────────── */
+@media (max-width: 640px) {
+  .grid-cols-3 { grid-template-columns: 1fr; }
+  #gradcam-content .grid { grid-template-columns: 1fr; }
+}
+
+/* ── Lien Swagger hover ──────────────────────────────────── */
+header a:hover {
+  border-color: #3b82f6;
+  color: #93c5fd;
+}
+
+/* ── Focus outline accessible ────────────────────────────── */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}

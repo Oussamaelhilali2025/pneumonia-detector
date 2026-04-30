@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pneumonia Detector — AI Radiologie</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
+
+  <!-- ── HEADER ──────────────────────────────────────────────────────────── -->
+  <header class="border-b border-slate-700 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-xl">🫁</div>
+        <div>
+          <h1 class="font-bold text-lg leading-none">Pneumonia Detector</h1>
+          <p class="text-xs text-slate-400">IA Médicale — Deep Learning</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="api-status" class="flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-slate-700">
+          <span class="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
+          Connexion…
+        </span>
+        <a href="http://localhost:8000/docs" target="_blank"
+           class="text-xs text-slate-400 hover:text-white border border-slate-600 px-3 py-1 rounded-full transition">
+          Swagger API
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN ────────────────────────────────────────────────────────────── -->
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+
+    <!-- Titre hero -->
+    <section class="text-center space-y-2">
+      <h2 class="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
+        Analyse de Radiographie Thoracique
+      </h2>
+      <p class="text-slate-400 max-w-xl mx-auto text-sm md:text-base">
+        Uploadez une radiographie thoracique. Notre modèle ResNet50 détecte la pneumonie
+        en moins de 3 secondes avec Grad-CAM et rapport médical automatique.
+      </p>
+    </section>
+
+    <!-- ── UPLOAD ─────────────────────────────────────────────────────────── -->
+    <section class="grid md:grid-cols-2 gap-6">
+
+      <!-- Zone drag & drop -->
+      <div class="space-y-4">
+        <h3 class="font-semibold text-slate-300 flex items-center gap-2">
+          <span class="text-blue-400">01</span> Chargez votre radiographie
+        </h3>
+
+        <div id="dropzone"
+             class="dropzone relative border-2 border-dashed border-slate-600 rounded-2xl
+                    p-10 text-center cursor-pointer transition-all duration-300
+                    hover:border-blue-500 hover:bg-blue-500/5 group"
+             ondragover="handleDragOver(event)"
+             ondragleave="handleDragLeave(event)"
+             ondrop="handleDrop(event)"
+             onclick="document.getElementById('fileInput').click()">
+
+          <input type="file" id="fileInput" accept="image/jpeg,image/png"
+                 class="hidden" onchange="handleFileSelect(event)" />
+
+          <div id="dropzone-content">
+            <div class="text-5xl mb-3 group-hover:scale-110 transition-transform duration-300">📁</div>
+            <p class="font-semibold text-slate-300">Glissez votre image ici</p>
+            <p class="text-sm text-slate-500 mt-1">ou cliquez pour sélectionner</p>
+            <p class="text-xs text-slate-600 mt-3">JPEG, PNG — max 10 MB</p>
+          </div>
+
+          <!-- Preview image -->
+          <div id="image-preview" class="hidden">
+            <img id="preview-img" src="" alt="Préview"
+                 class="max-h-56 mx-auto rounded-xl object-contain" />
+            <p id="preview-name" class="text-sm text-slate-400 mt-2"></p>
+          </div>
+
+          <!-- Loading overlay -->
+          <div id="upload-loading" class="hidden absolute inset-0 rounded-2xl
+               bg-slate-900/80 flex flex-col items-center justify-center gap-3">
+            <div class="spinner w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full"></div>
+            <p class="text-blue-400 text-sm font-medium" id="loading-msg">Analyse en cours…</p>
+          </div>
+        </div>
+
+        <!-- Bouton analyser -->
+        <button id="btn-analyze"
+                onclick="analyzeImage()"
+                disabled
+                class="w-full py-3 px-6 rounded-xl font-semibold text-white
+                       bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700
+                       disabled:cursor-not-allowed transition-all duration-200
+                       flex items-center justify-center gap-2">
+          <span>🔍</span>
+          <span>Analyser la radiographie</span>
+        </button>
+
+        <!-- Sélecteur de modèle -->
+        <div class="flex items-center gap-3 text-sm text-slate-400">
+          <span>Modèle :</span>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="model" value="ResNet50" checked class="accent-blue-500" />
+            ResNet50
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="model" value="MobileNetV2" class="accent-blue-500" />
+            MobileNetV2
+          </label>
+        </div>
+      </div>
+
+      <!-- Carte résultats -->
+      <div class="space-y-4">
+        <h3 class="font-semibold text-slate-300 flex items-center gap-2">
+          <span class="text-blue-400">02</span> Résultats du diagnostic
+        </h3>
+
+        <div id="results-card"
+             class="rounded-2xl border border-slate-700 bg-slate-800/50 p-6 space-y-5
+                    min-h-[260px] flex flex-col justify-center">
+          <!-- État vide -->
+          <div id="results-empty" class="text-center text-slate-600">
+            <div class="text-4xl mb-2">📊</div>
+            <p>Les résultats apparaîtront ici</p>
+          </div>
+
+          <!-- Résultats remplis -->
+          <div id="results-content" class="hidden space-y-4">
+
+            <!-- Badge diagnostic -->
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400 text-sm">Diagnostic</span>
+              <span id="result-badge"
+                    class="px-4 py-1.5 rounded-full font-bold text-sm tracking-wide">
+                —
+              </span>
+            </div>
+
+            <!-- Jauge de confiance -->
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-sm">
+                <span class="text-slate-400">Confiance</span>
+                <span id="result-confidence" class="font-bold text-white">—</span>
+              </div>
+              <div class="h-3 bg-slate-700 rounded-full overflow-hidden">
+                <div id="confidence-bar"
+                     class="h-full rounded-full transition-all duration-1000 ease-out"
+                     style="width:0%"></div>
+              </div>
+            </div>
+
+            <!-- Niveau de risque -->
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400 text-sm">Niveau de risque</span>
+              <span id="result-risk" class="font-semibold text-sm">—</span>
+            </div>
+
+            <!-- Modèle utilisé -->
+            <div class="flex items-center justify-between border-t border-slate-700 pt-3">
+              <span class="text-slate-500 text-xs">Modèle</span>
+              <span id="result-model" class="text-slate-400 text-xs">—</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500 text-xs">Fichier</span>
+              <span id="result-filename" class="text-slate-400 text-xs truncate max-w-[150px]">—</span>
+            </div>
+
+            <!-- Actions rapides -->
+            <div class="flex gap-2 pt-1">
+              <button onclick="loadGradCAM()" id="btn-gradcam"
+                      class="flex-1 py-2 text-xs rounded-lg bg-purple-600 hover:bg-purple-500
+                             transition font-medium flex items-center justify-center gap-1">
+                🔥 Grad-CAM
+              </button>
+              <button onclick="loadReport()" id="btn-report"
+                      class="flex-1 py-2 text-xs rounded-lg bg-emerald-600 hover:bg-emerald-500
+                             transition font-medium flex items-center justify-center gap-1">
+                📝 Rapport
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Info stats -->
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700">
+            <p class="text-blue-400 font-bold text-lg">97%</p>
+            <p class="text-slate-500 text-xs">Précision</p>
+          </div>
+          <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700">
+            <p class="text-blue-400 font-bold text-lg">&lt;3s</p>
+            <p class="text-slate-500 text-xs">Analyse</p>
+          </div>
+          <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700">
+            <p class="text-blue-400 font-bold text-lg">ResNet50</p>
+            <p class="text-slate-500 text-xs">Backbone</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── GRAD-CAM ────────────────────────────────────────────────────────── -->
+    <section id="gradcam-section" class="hidden space-y-4">
+      <h3 class="font-semibold text-slate-300 flex items-center gap-2">
+        <span class="text-purple-400">03</span> Explainability — Heatmap Grad-CAM
+        <span class="text-xs text-slate-500 font-normal ml-2">Zones d'attention du modèle</span>
+      </h3>
+
+      <div class="rounded-2xl border border-slate-700 bg-slate-800/50 p-6">
+        <!-- Loading -->
+        <div id="gradcam-loading" class="hidden text-center py-10 space-y-3">
+          <div class="spinner w-10 h-10 border-4 border-purple-600 border-t-transparent
+                      rounded-full mx-auto"></div>
+          <p class="text-purple-400 text-sm">Calcul Grad-CAM en cours…</p>
+        </div>
+
+        <!-- Heatmap image -->
+        <div id="gradcam-content" class="hidden space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="text-center space-y-2">
+              <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">Original</p>
+              <img id="original-display" class="w-full rounded-xl object-contain max-h-52"
+                   src="" alt="Image originale" />
+            </div>
+            <div class="text-center space-y-2">
+              <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">Heatmap Grad-CAM</p>
+              <div class="relative">
+                <img id="heatmap-display" class="w-full rounded-xl object-contain max-h-52"
+                     src="" alt="Heatmap Grad-CAM" />
+              </div>
+            </div>
+            <div class="text-center space-y-2">
+              <p class="text-xs text-slate-400 font-medium uppercase tracking-wider">Superposition</p>
+              <img id="overlay-display" class="w-full rounded-xl object-contain max-h-52"
+                   src="" alt="Superposition" />
+            </div>
+          </div>
+
+          <div class="bg-slate-900/60 rounded-xl p-4 text-sm text-slate-400 border border-slate-700">
+            <p class="font-medium text-slate-300 mb-1">📖 Comment lire la heatmap ?</p>
+            <p>Les zones <span class="text-red-400 font-medium">rouges/jaunes</span> indiquent les
+               régions qui ont le plus influencé la décision du modèle.
+               Les zones <span class="text-blue-400 font-medium">bleues/vertes</span> ont eu peu d'impact.
+               Couche analysée : <span id="conv-layer" class="text-purple-400 font-mono text-xs">—</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── RAPPORT NLP ─────────────────────────────────────────────────────── -->
+    <section id="report-section" class="hidden space-y-4">
+      <h3 class="font-semibold text-slate-300 flex items-center gap-2">
+        <span class="text-emerald-400">04</span> Rapport Médical Automatique
+      </h3>
+
+      <!-- Infos patient (optionnel) -->
+      <div class="grid grid-cols-3 gap-3">
+        <input id="patient-name" type="text" placeholder="Nom du patient"
+               class="col-span-1 bg-slate-800 border border-slate-600 rounded-lg
+                      px-3 py-2 text-sm text-white placeholder-slate-500
+                      focus:outline-none focus:border-blue-500 transition" />
+        <input id="patient-age" type="text" placeholder="Âge"
+               class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2
+                      text-sm text-white placeholder-slate-500
+                      focus:outline-none focus:border-blue-500 transition" />
+        <select id="patient-sex"
+                class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2
+                       text-sm text-white focus:outline-none focus:border-blue-500 transition">
+          <option value="">Sexe</option>
+          <option value="M">Masculin</option>
+          <option value="F">Féminin</option>
+        </select>
+      </div>
+
+      <div class="rounded-2xl border border-slate-700 bg-slate-800/50 p-6">
+        <!-- Loading -->
+        <div id="report-loading" class="hidden text-center py-10 space-y-3">
+          <div class="spinner w-10 h-10 border-4 border-emerald-600 border-t-transparent
+                      rounded-full mx-auto"></div>
+          <p class="text-emerald-400 text-sm">Génération du rapport…</p>
+        </div>
+
+        <!-- Contenu rapport -->
+        <div id="report-content" class="hidden space-y-5">
+          <!-- En-tête rapport -->
+          <div class="flex items-start justify-between">
+            <div>
+              <h4 id="report-title" class="font-bold text-lg text-white">—</h4>
+              <p id="report-date" class="text-xs text-slate-500 mt-0.5">—</p>
+            </div>
+            <span id="report-urgency-badge"
+                  class="px-3 py-1.5 rounded-full text-xs font-bold tracking-wide">—</span>
+          </div>
+
+          <hr class="border-slate-700" />
+
+          <!-- Sections du rapport -->
+          <div class="space-y-4">
+            <div class="space-y-1.5">
+              <p class="text-xs text-slate-500 uppercase tracking-wider font-medium">🔍 Findings</p>
+              <p id="report-finding" class="text-slate-300 text-sm leading-relaxed">—</p>
+            </div>
+            <div class="space-y-1.5">
+              <p class="text-xs text-slate-500 uppercase tracking-wider font-medium">📌 Impression</p>
+              <p id="report-impression" class="text-slate-300 text-sm leading-relaxed font-medium">—</p>
+            </div>
+            <div class="space-y-1.5">
+              <p class="text-xs text-slate-500 uppercase tracking-wider font-medium">💊 Recommandations</p>
+              <p id="report-recommendation" class="text-slate-300 text-sm leading-relaxed">—</p>
+            </div>
+          </div>
+
+          <hr class="border-slate-700" />
+
+          <!-- Disclaimer -->
+          <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4">
+            <p class="text-amber-400 text-xs leading-relaxed">
+              ⚠️ <strong>Avertissement :</strong> Ce rapport est généré par un système d'IA
+              et ne remplace pas le diagnostic d'un médecin radiologue qualifié.
+              Une validation clinique est indispensable avant toute décision thérapeutique.
+            </p>
+          </div>
+
+          <!-- Bouton export -->
+          <button onclick="exportReport()"
+                  class="w-full py-2.5 text-sm rounded-xl border border-slate-600
+                         hover:bg-slate-700 transition text-slate-300 font-medium
+                         flex items-center justify-center gap-2">
+            ⬇️ Exporter le rapport (TXT)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── HISTORIQUE ──────────────────────────────────────────────────────── -->
+    <section id="history-section" class="hidden space-y-3">
+      <h3 class="font-semibold text-slate-300 flex items-center justify-between">
+        <span class="flex items-center gap-2">
+          <span class="text-slate-400">05</span> Historique de session
+        </span>
+        <button onclick="clearHistory()" class="text-xs text-slate-500 hover:text-red-400 transition">
+          Effacer
+        </button>
+      </h3>
+      <div id="history-list" class="space-y-2"></div>
+    </section>
+
+  </main>
+
+  <!-- ── FOOTER ──────────────────────────────────────────────────────────── -->
+  <footer class="border-t border-slate-700 mt-16 py-6 text-center text-slate-600 text-xs">
+    <p>Pneumonia Detector — Projet IA Médicale | ResNet50 + Grad-CAM + NLP</p>
+    <p class="mt-1">⚠️ Outil de recherche uniquement — Non destiné à un usage clinique</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
